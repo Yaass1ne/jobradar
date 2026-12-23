@@ -1,0 +1,26 @@
+# private notes
+CLAUDE.md
+TODO_YASSINE.md
+
+# secrets
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# cached raw API responses
+data/
+
+# dbt
+target/
+dbt_packages/
+logs/
+.user.yml
