@@ -1,0 +1,22 @@
+# Company boards to follow, per job-board API. Each name is the company's public board id.
+# Every board here answered a live request on 2026-12-23.
+
+[ashby]
+boards = [
+  "akur8", "alan", "backmarket", "black-forest-labs", "cohere", "deepl", "doctolib", "dust",
+  "elevenlabs", "getyourguide", "gorgias", "hcompany", "langchain", "legora", "lifen", "lovable",
+  "mollie", "n8n", "nabla", "openai", "owkin", "parloa", "pennylane", "perplexity", "photoroom",
+  "poolside", "posthog", "qonto", "snowflake", "supabase", "supercell", "synthesia", "voodoo",
+  "wayve",
+]
+
+[greenhouse]
+boards = [
+  "adyen", "algolia", "anthropic", "canonical", "celonis", "databricks", "datadog", "dataiku",
+  "elastic", "fivetran", "gitlab", "grafanalabs", "graphcore", "hellofresh", "helsing",
+  "intercom", "isomorphiclabs", "labelbox", "mirakl", "n26", "proton", "scaleai", "scandit",
+  "shifttechnology", "stabilityai", "stripe", "sumup", "traderepublicbank", "typeform",
+]
+
+[lever]
+boards = ["blablacar", "contentsquare", "malt", "pigment", "scaleway", "swile", "veepee"]

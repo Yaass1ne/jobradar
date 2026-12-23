@@ -1,0 +1,53 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "a-1",
+      "title": " Machine Learning Engineer ",
+      "department": "AI",
+      "team": "Research",
+      "employmentType": "FullTime",
+      "location": "Paris",
+      "secondaryLocations": [
+        {
+          "location": "Berlin",
+          "address": {
+            "postalAddress": {
+              "addressRegion": "",
+              "addressCountry": "Germany",
+              "addressLocality": "Berlin"
+            }
+          }
+        }
+      ],
+      "publishedAt": "2026-12-01T09:00:00.000+00:00",
+      "isListed": true,
+      "isRemote": true,
+      "workplaceType": "Hybrid",
+      "address": {
+        "postalAddress": {
+          "addressRegion": "",
+          "addressCountry": "France",
+          "addressLocality": "Paris"
+        }
+      },
+      "jobUrl": "https://jobs.ashbyhq.com/acme/a-1",
+      "applyUrl": "https://jobs.ashbyhq.com/acme/a-1/application",
+      "descriptionHtml": "<p>Build models.</p>",
+      "descriptionPlain": "Build models.",
+      "compensation": {
+        "compensationTierSummary": "€45K – €55K",
+        "scrapeableCompensationSalarySummary": "€45K - €55K",
+        "compensationTiers": [],
+        "summaryComponents": []
+      }
+    },
+    {
+      "id": "a-2",
+      "title": "Hidden Data Role",
+      "location": "Paris",
+      "isListed": false,
+      "jobUrl": "https://jobs.ashbyhq.com/acme/a-2"
+    }
+  ]
+}

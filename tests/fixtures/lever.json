@@ -1,0 +1,31 @@
+[
+  {
+    "id": "l-1",
+    "text": "Data Scientist",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Tech",
+      "location": "Paris",
+      "team": "Data",
+      "allLocations": [
+        "Paris",
+        "Lille"
+      ]
+    },
+    "createdAt": 1795013419499,
+    "country": "FR",
+    "workplaceType": "hybrid",
+    "descriptionPlain": "Analyse things.",
+    "description": "<div>Analyse things.</div>",
+    "additionalPlain": "",
+    "additional": "",
+    "lists": [
+      {
+        "text": "Requirements",
+        "content": "<li>SQL</li>"
+      }
+    ],
+    "hostedUrl": "https://jobs.lever.co/acme/l-1",
+    "applyUrl": "https://jobs.lever.co/acme/l-1/apply"
+  }
+]
