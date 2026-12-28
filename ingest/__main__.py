@@ -31,7 +31,9 @@ def main() -> int:
             f"{r.fetched} jobs, {len(r.postings)} relevant"
         )
 
-    output = args.data_dir / "postings" / f"{day.isoformat()}.ndjson.gz"
+    # A single-source run gets its own file name, so the loader never mistakes it for a full day.
+    suffix = f"-{args.source}" if args.source else ""
+    output = args.data_dir / "postings" / f"{day.isoformat()}{suffix}.ndjson.gz"
     write_ndjson((p for r in results for p in r.postings), output)
     print(f"wrote {output}")
 
