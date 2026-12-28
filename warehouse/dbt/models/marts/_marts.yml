@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: job_postings
+    description: >
+      One row per job post, in its most recent version, with where it is and whether it is in the
+      v1 scope (EU, or remote from anywhere). The role filter is applied at ingestion.
+    columns:
+      - name: posting_key
+        description: Hash of source, company and posting_id.
+        data_tests: [unique, not_null]
+      - name: region
+        description: >
+          eu wins when several places are listed. other_europe covers the UK, Switzerland, Norway
+          and the Balkans, which need a different work permit.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [eu, other_europe, remote_global, rest_of_world]
+      - name: country_codes
+        description: Comma-separated European countries found in the location text.
+      - name: is_in_scope
+        data_tests: [not_null]
+      - name: is_active
+        description: True if the post was still online in the latest pull of its source.
+        data_tests: [not_null]

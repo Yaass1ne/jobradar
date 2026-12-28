@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: stg_ashby__postings
+    description: Ashby postings with typed columns.
+  - name: stg_greenhouse__postings
+    description: Greenhouse postings with typed columns and readable descriptions.
+  - name: stg_lever__postings
+    description: Lever postings with typed columns; the description joins all its sections.
+  - name: stg_postings
+    description: One row per posting per ingest day, all sources together.
+    columns:
+      - name: source
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ashby, greenhouse, lever]
+      - name: published_at
+        data_tests: [not_null]
+      - name: description
+        data_tests: [not_null]
