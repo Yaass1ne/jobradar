@@ -1,6 +1,7 @@
 # private notes
 CLAUDE.md
 TODO_YASSINE.md
+.claude/
 
 # secrets
 .env
