@@ -18,6 +18,9 @@ WORK = Path("/kaggle/working")
 
 
 def train() -> None:
+    # One process per GPU: separate cache folders, so they never create the same file at once.
+    os.environ["XDG_DATA_HOME"] = f"/tmp/data-{os.environ.get('LOCAL_RANK', '0')}"
+
     from datasets import load_dataset
     from peft import LoraConfig
     from trl import SFTConfig, SFTTrainer
@@ -78,7 +81,7 @@ def main() -> None:
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-U", *packages], check=True)
     launch = ["accelerate", "launch", "--multi_gpu", "--num_processes", "2"]
     launch += ["--mixed_precision", "fp16", __file__, "train"]
-    env = os.environ | {"TOKENIZERS_PARALLELISM": "false"}
+    env = os.environ | {"TOKENIZERS_PARALLELISM": "false", "USE_HUB_KERNELS": "NO"}
     sys.exit(subprocess.run(launch, env=env).returncode)
 
 
