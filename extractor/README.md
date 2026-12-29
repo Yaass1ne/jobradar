@@ -34,3 +34,17 @@ instructions a general model needs, and it can run for free. The steps:
 
 The training labels are made by a model and only checked by rules. Quality is measured elsewhere, on
 the 200 gold posts checked by a person (`evals/`).
+
+## Valid answers: base vs fine-tuned
+
+`kaggle/predict` asks both models the same question about the 200 gold posts. An answer is valid when
+it is complete JSON that fits the schema. This is **not** accuracy, which needs the checked labels.
+
+| Longest technology list allowed | Qwen2.5-1.5B | Fine-tuned |
+|---|---|---|
+| no limit | 123 / 200 | 199 / 200 |
+| 60 items | 197 / 200 | 200 / 200 |
+
+Without a limit, the base model often repeats technologies until it runs out of tokens. The limit
+hides most of that, but 74 of its valid answers still fill all 60 places (fine-tuned: 1). Accuracy
+will be measured with the limit, which is the fairer setup for the base model.

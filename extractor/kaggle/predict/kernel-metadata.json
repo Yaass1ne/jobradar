@@ -1,0 +1,12 @@
+{
+  "id": "yassineyahyaouii/jobradar-predict",
+  "title": "jobradar predict",
+  "code_file": "predict.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true",
+  "dataset_sources": ["yassineyahyaouii/jobradar-posts"],
+  "kernel_sources": ["yassineyahyaouii/jobradar-train"]
+}
