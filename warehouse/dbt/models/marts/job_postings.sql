@@ -76,7 +76,7 @@ select
   location_text,
   country_codes,
   region,
-  region in ('eu', 'remote_global') as is_in_scope,
+  region != 'rest_of_world' as is_in_scope,
   salary_text,
   description,
   published_at,
