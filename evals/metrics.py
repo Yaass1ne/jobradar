@@ -5,6 +5,7 @@ precision, recall and F1 then covers all fields, and a model gets no credit for 
 "not stated", which is the right answer most of the time.
 """
 
+import re
 from collections.abc import Hashable, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -12,6 +13,19 @@ from typing import Any
 from extractor.schema import JobRequirements
 
 FIELDS = list(JobRequirements.model_fields)
+
+# Two spellings of one technology are the same answer. Fixed before any model was scored.
+_SAME_TOOL = {
+    "googlecloud": "gcp",
+    "googlecloudplatform": "gcp",
+    "amazonwebservices": "aws",
+    "golang": "go",
+    "k8s": "kubernetes",
+    "postgres": "postgresql",
+    "sklearn": "scikitlearn",
+    "otel": "opentelemetry",
+    "modelcontextprotocol": "mcp",
+}
 
 
 @dataclass
@@ -43,6 +57,17 @@ def _ratio(part: int, whole: int) -> float:
     return part / whole if whole else 0.0
 
 
+def tool_name(name: str) -> str:
+    """One spelling per technology: "Apache Spark" and "spark", "Node.js" and "NodeJS"."""
+    name = re.sub(r"\(.*\)$", "", name.casefold()).strip()
+    compact = re.sub(r"[\s_-]", "", name)
+    if compact in _SAME_TOOL:
+        return _SAME_TOOL[compact]
+    name = re.sub(r"^(apache|amazon|aws|google|microsoft)\s+", "", name)
+    name = re.sub(r"[\s_-]", "", name)
+    return re.sub(r"(?<=\w)\.?js$", "", name) or name
+
+
 def as_items(value: Any) -> set[Hashable]:
     if value is None or value == "not_stated":
         return set()
@@ -56,11 +81,17 @@ def as_items(value: Any) -> set[Hashable]:
 def score(gold: Mapping[str, dict], predicted: Mapping[str, dict]) -> dict[str, Score]:
     """Compare answers by posting key. A post with no valid answer counts as fully missed."""
     scores = {field: Score() for field in FIELDS}
+
+    def items(record: dict, field: str) -> set[Hashable]:
+        if field == "tech_stack":
+            return {tool_name(tool) for tool in record[field]}
+        return as_items(record[field])
+
     for key, expected in gold.items():
         answer = predicted.get(key)
         for field, total in scores.items():
-            want = as_items(expected[field])
-            got = as_items(answer[field]) if answer else set()
+            want = items(expected, field)
+            got = items(answer, field) if answer else set()
             total.correct += len(want & got)
             total.wrong += len(got - want)
             total.missed += len(want - got)

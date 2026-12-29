@@ -3,7 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from evals.metrics import FIELDS, macro_f1, score
+from evals.metrics import FIELDS, macro_f1, score, tool_name
 from evals.review import disagreements, save_label
 
 BASE = {
@@ -68,3 +68,14 @@ def test_the_page_edits_every_field():
 
     page = PAGE.read_text(encoding="utf-8")
     assert all(f"  {field}: " in page for field in FIELDS)
+
+
+def test_spellings_of_one_technology_count_as_the_same():
+    pairs = [("Apache Spark", "spark"), ("Node.js", "NodeJS"), ("Google Cloud", "GCP")]
+    pairs += [("Postgres", "PostgreSQL"), ("Argo CD", "ArgoCD"), ("Microsoft Azure", "Azure")]
+    assert all(tool_name(a) == tool_name(b) for a, b in pairs)
+
+
+def test_different_technologies_stay_different():
+    names = ["C", "C++", "C#", "Java", "JavaScript", "AWS", "Azure", "GCP", "SQL", "MySQL", "R"]
+    assert len({tool_name(name) for name in names}) == len(names)
