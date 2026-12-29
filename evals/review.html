@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Gold set review</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --warn: #d9770630; --mark: #facc1566; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 1fr 430px; font: 15px/1.5 system-ui, sans-serif; }
+  header { grid-column: 1 / 3; display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header b { flex: 1; }
+  article { overflow: auto; padding: 16px 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  article h1 { font-size: 20px; margin: 0; }
+  article a { font-size: 13px; }
+  mark { background: var(--mark); color: inherit; border-radius: 3px; }
+  form { overflow: auto; padding: 16px; border-left: 1px solid var(--line); }
+  fieldset { border: 1px solid transparent; border-radius: 6px; margin: 0 0 10px; padding: 6px 8px; }
+  fieldset.open { background: var(--warn); border-color: #d97706; }
+  label { display: block; font-weight: 600; font-size: 13px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 5px; }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .hint { font-size: 13px; margin-top: 4px; }
+  button { font: inherit; padding: 6px 12px; cursor: pointer; }
+  #message { color: #dc2626; min-height: 1.5em; }
+</style>
+<header>
+  <b id="progress"></b>
+  <button type="button" id="previous">Previous</button>
+  <button type="button" id="next">Skip</button>
+  <button type="button" id="save">Save and next (Ctrl+Enter)</button>
+</header>
+<article id="post"></article>
+<form id="form"></form>
+<script>
+const CHOICES = {
+  seniority: ["not_stated", "intern", "junior", "mid", "senior", "lead"],
+  visa_sponsorship: ["not_stated", "offered", "not_offered"],
+  work_mode: ["not_stated", "onsite", "hybrid", "remote"],
+};
+const HELP = {
+  seniority: "From the title first. lead = staff, principal, manager or above",
+  min_years_experience: "Smallest number required, empty if none",
+  required_languages: "Codes, comma-separated: en, fr. Only if explicitly required",
+  visa_sponsorship: "Only if visas or work permits are mentioned",
+  work_mode: "remote = fully remote",
+  remote_countries: "Codes, comma-separated: FR, DE. Only for remote jobs",
+  tech_stack: "Named technologies, comma-separated",
+  salary: "min, max, currency, period. All empty if not given",
+};
+const PERIODS = ["year", "month", "day", "hour"];
+const EVIDENCE = /(\d+\s*\+?\s*(?:-|–|to|à)?\s*\d*\s*\+?\s*(?:years?|yrs|ans)\b|\bvisas?\b|\bsponsor\w*|work permit|right to work|work authori[sz]ation|\bremote\w*|\bhybrid\w*|\bon-?site\b|in[- ]office|days? (?:a|per) week|télétravail|\bEnglish\b|\bFrench\b|\bGerman\b|\bSpanish\b|\bDutch\b|\bfluen\w*|\banglais\b|\bfrançais\b|[€$£]\s?\d[\d.,]*\s?[kK]?|\d[\d.,]*\s?[kK]?\s?(?:€|EUR|USD|GBP))/gi;
+
+let items = [], index = 0, unconfirmed = new Set();
+const $ = id => document.getElementById(id);
+const make = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const show = value => value === null ? "nothing" : Array.isArray(value) ? value.join(", ") || "nothing"
+  : typeof value === "object" ? `${value.min_amount ?? "?"} - ${value.max_amount ?? "?"} ${value.currency} / ${value.period}` : String(value);
+
+function options(values, selected) {
+  return values.map(value => make("option", { value, textContent: value, selected: value === selected }));
+}
+
+function inputs(field, value) {
+  if (CHOICES[field]) return make("select", { name: field }, ...options(CHOICES[field], value));
+  if (field === "min_years_experience") return make("input", { name: field, type: "number", min: 0, value: value ?? "" });
+  if (field === "tech_stack") return make("textarea", { name: field, rows: 4, value: value.join(", ") });
+  if (field === "salary") {
+    const number = (name, amount) => make("input", { name, type: "number", min: 0, step: "any", value: amount ?? "" });
+    return make("div", { className: "row" }, number("salary_min", value?.min_amount), number("salary_max", value?.max_amount),
+      make("input", { name: "salary_currency", value: value?.currency ?? "", placeholder: "EUR" }),
+      make("select", { name: "salary_period" }, ...options(PERIODS, value?.period ?? "year")));
+  }
+  return make("input", { name: field, value: value.join(", ") });
+}
+
+function confirmField(field, box) {
+  unconfirmed.delete(field);
+  box.classList.remove("open");
+  box.querySelector(".hint")?.remove();
+}
+
+function fieldBox(field, value, item) {
+  const box = make("fieldset", {}, make("label", { textContent: field.replaceAll("_", " "), title: HELP[field] }), inputs(field, value));
+  if (unconfirmed.has(field)) {
+    box.className = "open";
+    const pick = (text, chosen) => make("button", { type: "button", textContent: text, onclick: () => {
+      const fresh = inputs(field, chosen);
+      box.replaceChild(fresh, box.children[1]);
+      confirmField(field, box);
+    } });
+    box.append(make("div", { className: "hint" }, "The models disagree: ",
+      pick(`A: ${show(item.draft[field])}`, item.draft[field]), " ", pick(`B: ${show(item.second[field])}`, item.second[field])));
+    box.addEventListener("change", () => confirmField(field, box));
+  } else {
+    box.append(make("div", { className: "hint", textContent: HELP[field], style: "opacity:.65" }));
+  }
+  return box;
+}
+
+function render() {
+  const item = items[index], post = item.post, done = items.filter(i => i.label).length;
+  $("progress").textContent = `Post ${index + 1} of ${items.length} · ${done} checked${item.label ? " · this one is already saved" : ""}`;
+  $("message")?.remove();
+  unconfirmed = new Set(item.label ? [] : item.disagreements);
+  const facts = [post.company, post.location, post.workplace_type, post.salary_text].filter(Boolean).join(" · ");
+  const text = post.description.split(EVIDENCE).map((part, i) => i % 2 ? make("mark", { textContent: part }) : part);
+  $("post").replaceChildren(make("h1", { textContent: post.title }), make("p", { textContent: facts }), ...text);
+  const value = item.label ?? item.draft;
+  $("form").replaceChildren(make("div", { id: "message" }), ...Object.keys(HELP).map(field => fieldBox(field, value[field], item)));
+  $("post").scrollTop = $("form").scrollTop = 0;
+}
+
+function collect() {
+  const get = name => $("form").elements[name].value.trim();
+  const list = name => get(name).split(",").map(part => part.trim()).filter(Boolean);
+  const number = name => get(name) === "" ? null : Number(get(name));
+  const hasSalary = get("salary_min") || get("salary_max");
+  return {
+    seniority: get("seniority"),
+    min_years_experience: number("min_years_experience"),
+    required_languages: list("required_languages").map(code => code.toLowerCase()),
+    visa_sponsorship: get("visa_sponsorship"),
+    work_mode: get("work_mode"),
+    remote_countries: list("remote_countries").map(code => code.toUpperCase()),
+    tech_stack: list("tech_stack"),
+    salary: hasSalary ? { min_amount: number("salary_min"), max_amount: number("salary_max"),
+      currency: get("salary_currency").toUpperCase(), period: get("salary_period") } : null,
+  };
+}
+
+async function save() {
+  if (unconfirmed.size) { $("message").textContent = `Confirm the highlighted fields first: ${[...unconfirmed].join(", ").replaceAll("_", " ")}`; return; }
+  const item = items[index], requirements = collect();
+  if (requirements.salary && !requirements.salary.currency) { $("message").textContent = "The salary needs a currency"; return; }
+  let error;
+  try {
+    const response = await fetch("/save", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ posting_key: item.post.posting_key, requirements }) });
+    if (!response.ok) error = await response.text();
+  } catch { error = "Not saved: the review program is not running any more"; }
+  if (error) { $("message").textContent = error; return; }
+  item.label = requirements;
+  const next = items.findIndex((other, i) => i > index && !other.label);
+  index = next >= 0 ? next : Math.max(items.findIndex(other => !other.label), 0);
+  render();
+}
+const move = step => { index = (index + step + items.length) % items.length; render(); };
+$("save").onclick = save;
+$("next").onclick = () => move(1);
+$("previous").onclick = () => move(-1);
+$("form").onsubmit = event => event.preventDefault();
+document.addEventListener("keydown", event => { if (event.ctrlKey && event.key === "Enter") save(); });
+fetch("/items").then(response => response.json()).then(data => {
+  items = data;
+  index = Math.max(items.findIndex(item => !item.label), 0);
+  if (items.length) render(); else $("progress").textContent = "No drafted posts yet";
+});
+</script>
+</html>

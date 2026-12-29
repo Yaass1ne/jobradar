@@ -18,7 +18,7 @@ os.environ.setdefault("OTEL_SERVICE_NAME", "jobradar-extractor")  # shown on eve
 
 from google.cloud import bigquery  # noqa: E402
 from langfuse import get_client, propagate_attributes  # noqa: E402
-from openai import RateLimitError  # noqa: E402
+from openai import BadRequestError, RateLimitError  # noqa: E402
 from pydantic import ValidationError  # noqa: E402
 
 from extractor.extract import DEFAULT_MODEL, extract, groq_client  # noqa: E402
@@ -32,6 +32,18 @@ POSTS_QUERY = """
     where is_active
     order by farm_fingerprint(posting_key)
 """
+
+
+def query_posts() -> list[Post]:
+    warehouse = bigquery.Client(
+        project=os.environ["GCP_PROJECT_ID"], location=os.environ.get("BQ_LOCATION", "EU")
+    )
+    return [Post(**dict(row)) for row in warehouse.query(POSTS_QUERY).result()]
+
+
+def read_posts(path: Path) -> list[Post]:
+    with path.open(encoding="utf-8") as file:
+        return [Post(**json.loads(line)) for line in file]
 
 
 def read_done(path: Path) -> set[str]:
@@ -49,6 +61,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="extractor", description="Extract job requirements.")
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--posts", type=Path, help="JSONL file of posts, instead of the warehouse")
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     args = parser.parse_args()
 
@@ -56,11 +69,8 @@ def main() -> None:
     path = args.data_dir / "extractions" / file_name
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    warehouse = bigquery.Client(
-        project=os.environ["GCP_PROJECT_ID"], location=os.environ.get("BQ_LOCATION", "EU")
-    )
-    rows = warehouse.query(POSTS_QUERY).result()
-    posts = pending((Post(**dict(row)) for row in rows), read_done(path), args.limit)
+    source = read_posts(args.posts) if args.posts else query_posts()
+    posts = pending(source, read_done(path), args.limit)
 
     client = groq_client()
     session = f"extract-{datetime.now(UTC):%Y%m%d-%H%M%S}"
@@ -72,6 +82,10 @@ def main() -> None:
                     result = extract(client, post, args.model)
                 except ValidationError as error:
                     print(f"invalid answer for {post.posting_key}: {error.error_count()} errors")
+                    continue
+                except BadRequestError as error:
+                    # Groq answers 400 when the model fails to produce JSON that fits the schema.
+                    print(f"no valid answer for {post.posting_key}: {error.code}")
                     continue
                 except RateLimitError:
                     print("API limit reached, run again later to continue")

@@ -1,0 +1,11 @@
+{
+  "id": "yassineyahyaouii/jobradar-label",
+  "title": "jobradar label",
+  "code_file": "label.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true",
+  "dataset_sources": ["yassineyahyaouii/jobradar-posts"]
+}
