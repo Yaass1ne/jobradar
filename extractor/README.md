@@ -18,3 +18,19 @@ stopped by the daily API limit can simply be started again.
 - The calls are recorded by importing `OpenAI` from `langfuse.openai` instead of `openai`.
 - All posts from one run share a session, so a run can be reviewed as a whole.
 - `flush()` at the end matters: traces are sent in the background, and a script can exit first.
+
+## Fine-tuning: why and how
+
+A small model that has seen many solved examples can learn this one task without the long
+instructions a general model needs, and it can run for free. The steps:
+
+1. `training_posts.py` collects posts, leaving out every gold post and near-copies of them.
+2. `kaggle/label` labels them on Kaggle with Qwen3-14B (reasoning on).
+3. `python -m extractor.tech_terms --labels FILES` sorts the labelled tech terms into real
+   technologies and general skills, because the labelling model mixes the two.
+4. `python -m extractor.training_set --labels FILES` removes claims that the post does not support
+   and writes the training and validation files.
+5. `kaggle/train` trains a LoRA adapter for Qwen2.5-1.5B on two free T4 GPUs.
+
+The training labels are made by a model and only checked by rules. Quality is measured elsewhere, on
+the 200 gold posts checked by a person (`evals/`).

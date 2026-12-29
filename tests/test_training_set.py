@@ -46,3 +46,10 @@ def test_example_answer_is_the_json_we_expect_back():
     fixed, _ = clean(post("Python"), LABEL)
     example = as_example(post("Python"), fixed)
     assert json.loads(example["completion"][0]["content"]) == fixed
+
+
+def test_skills_and_the_companys_own_product_are_not_technologies():
+    label = LABEL | {"tech_stack": ["Python", "Debugging", "Acme platform", "Go"]}
+    text = post("Python, Go and debugging on the Acme platform.")
+    fixed, _ = clean(text, label, {"python": True, "debugging": False})
+    assert fixed["tech_stack"] == ["Python", "Go"]

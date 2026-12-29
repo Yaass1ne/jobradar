@@ -24,3 +24,12 @@ def test_training_never_contains_a_gold_text_under_another_title():
     [gold] = choose([row("1", "ML Engineer", text="same")], 1, 0)
     others = choose([row("2", "Data Engineer", text="same")], 1, 0)
     assert exclude_gold(others, [gold]) == []
+
+
+def test_near_copy_under_another_title_is_excluded():
+    text = " ".join(f"word{i}" for i in range(100))
+    [gold] = choose([row("1", "Data Scientist", text=text)], 1, 0)
+    near = row("2", "Analytics Lead", text=text.replace("word50 ", "changed "))
+    other = row("3", "Data Engineer", text=text.replace("word", "term"))
+    allowed = exclude_gold(choose([near, other], 2, 0), [gold])
+    assert [p.posting_key for p in allowed] == ["3"]

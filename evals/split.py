@@ -6,6 +6,8 @@ disappear from its job board and from the warehouse.
 
 import json
 import os
+import re
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict
 from pathlib import Path
@@ -19,6 +21,7 @@ KEYS_FILE = Path(__file__).with_name("gold_keys.txt")
 POSTS_FILE = Path("data/gold/posts.jsonl")
 IN_SCOPE = 160  # what the product is for
 OUT_OF_SCOPE = 40  # keeps some US-style posts, which state salary and visa more often
+MAX_SIMILARITY = 0.6  # above this share of common phrases, two posts are near-copies
 
 QUERY = """
     select posting_key, title, company, location_text as location, workplace_type,
@@ -48,16 +51,36 @@ def choose(rows: Iterable[dict], in_scope: int, out_of_scope: int) -> list[Post]
     return chosen
 
 
+def phrases(text: str) -> set[tuple[str, ...]]:
+    """Every run of five words, used to measure how much text two posts share."""
+    words = re.findall(r"\w+", text.lower())
+    return {tuple(words[i : i + 5]) for i in range(max(1, len(words) - 4))}
+
+
+def similarity(a: set, b: set) -> float:
+    return len(a & b) / len(a | b)
+
+
 def exclude_gold(posts: Iterable[Post], gold: list[Post]) -> list[Post]:
-    """Posts allowed for training: no gold job, no copy in another city, and no reused text."""
+    """Posts allowed for training: no gold job, no copy in another city, and no reused text.
+
+    Companies often reuse most of a post under another title. Learning from such a near-copy would
+    make the gold score look better than it is.
+    """
     held_out_jobs = {job_identity(post.company, post.title) for post in gold}
-    held_out_texts = {post.description for post in gold}
-    return [
-        post
-        for post in posts
-        if job_identity(post.company, post.title) not in held_out_jobs
-        and post.description not in held_out_texts
-    ]
+    held_out_texts = defaultdict(list)
+    for post in gold:
+        held_out_texts[post.company].append(phrases(post.description))
+
+    def is_allowed(post: Post) -> bool:
+        if job_identity(post.company, post.title) in held_out_jobs:
+            return False
+        text = phrases(post.description)
+        return all(
+            similarity(text, other) < MAX_SIMILARITY for other in held_out_texts[post.company]
+        )
+
+    return [post for post in posts if is_allowed(post)]
 
 
 def main() -> None:

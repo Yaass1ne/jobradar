@@ -10,10 +10,12 @@ import json
 import random
 import re
 from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 
 from evals.run import read_requirements
-from evals.split import KEYS_FILE
+from evals.split import KEYS_FILE, exclude_gold
+from evals.split import POSTS_FILE as GOLD_FILE
 from extractor.local_prompt import LOCAL_SYSTEM_PROMPT
 from extractor.prompt import Post
 from extractor.schema import JobRequirements
@@ -28,8 +30,20 @@ _NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", 
 _NUMBER_WORDS += ["ten", "eleven", "twelve"]
 
 
-def clean(post: Post, label: dict) -> tuple[dict, list[str]]:
-    """Return the corrected label and the names of the fields that were changed."""
+def is_own_product(tool: str, company: str) -> bool:
+    """True for "Databricks" or "Databricks platform" in a Databricks post."""
+    tool, company = (re.sub(r"\W", "", name.casefold()) for name in (tool, company))
+    return len(tool) > 3 and (tool.startswith(company) or company.startswith(tool))
+
+
+def clean(
+    post: Post, label: dict, tech_terms: Mapping[str, bool] | None = None
+) -> tuple[dict, list[str]]:
+    """Return the corrected label and the names of the fields that were changed.
+
+    tech_terms says which terms are real technologies (see tech_terms.py); unknown ones are kept.
+    """
+    tech_terms = tech_terms or {}
     text = " ".join(post.as_prompt().lower().split())
     fixed = dict(label)
 
@@ -52,7 +66,11 @@ def clean(post: Post, label: dict) -> tuple[dict, list[str]]:
         fixed["remote_countries"] = []
 
     stack = {tool.casefold(): tool for tool in reversed(label["tech_stack"])}
-    fixed["tech_stack"] = [tool for key, tool in reversed(stack.items()) if key in text]
+    fixed["tech_stack"] = [
+        tool
+        for key, tool in reversed(stack.items())
+        if key in text and tech_terms.get(key, True) and not is_own_product(tool, post.company)
+    ]
 
     return fixed, [field for field in label if fixed[field] != label[field]]
 
@@ -73,12 +91,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="extractor.training_set")
     parser.add_argument("--labels", nargs="+", type=Path, required=True)
     parser.add_argument("--posts", type=Path, default=Path("data/train/posts.jsonl"))
+    parser.add_argument("--tech-terms", type=Path, default=Path("data/train/tech_terms.json"))
     parser.add_argument("--out", type=Path, default=Path("data/train/sft"))
     parser.add_argument("--validation", type=int, default=VALIDATION_SIZE)
     args = parser.parse_args()
 
     lines = args.posts.read_text(encoding="utf-8").splitlines()
-    posts = {post.posting_key: post for post in (Post(**json.loads(line)) for line in lines)}
+    gold = [Post(**json.loads(line)) for line in GOLD_FILE.read_text(encoding="utf-8").splitlines()]
+    # Checked again here, on the final data: a near-copy of a gold post must not be learned.
+    allowed = exclude_gold((Post(**json.loads(line)) for line in lines), gold)
+    posts = {post.posting_key: post for post in allowed}
     labels = {}
     for path in args.labels:
         labels |= read_requirements(path)
@@ -86,9 +108,21 @@ def main() -> None:
     if leaked:
         raise SystemExit(f"{len(leaked)} gold posts found in the training labels: stopping")
 
-    changes, examples = Counter(), []
-    for key in sorted(labels):
-        label, changed = clean(posts[key], labels[key])
+    used = labels.keys() & posts.keys()
+    print(f"left out {len(labels) - len(used)} labelled posts that are near-copies of gold posts")
+    tech_terms = json.loads(args.tech_terms.read_text(encoding="utf-8"))
+    unjudged = {tool.casefold() for label in labels.values() for tool in label["tech_stack"]}
+    unjudged -= tech_terms.keys()
+    if unjudged:
+        raise SystemExit(f"{len(unjudged)} tech terms not judged: run extractor.tech_terms first")
+
+    changes, examples, texts = Counter(), [], set()
+    for key in sorted(used):
+        text = " ".join(posts[key].description.split())
+        if text in texts:
+            continue
+        texts.add(text)
+        label, changed = clean(posts[key], labels[key], tech_terms)
         changes.update(changed)
         examples.append(as_example(posts[key], label))
     random.Random(0).shuffle(examples)
