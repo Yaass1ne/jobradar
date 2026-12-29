@@ -79,3 +79,8 @@ def test_spellings_of_one_technology_count_as_the_same():
 def test_different_technologies_stay_different():
     names = ["C", "C++", "C#", "Java", "JavaScript", "AWS", "Azure", "GCP", "SQL", "MySQL", "R"]
     assert len({tool_name(name) for name in names}) == len(names)
+
+
+def test_another_spelling_is_not_a_disagreement():
+    other = BASE | {"tech_stack": ["PostgreSQL"]}
+    assert disagreements(BASE | {"tech_stack": ["Postgres"]}, other) == []

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from evals.metrics import FIELDS, as_items
+from evals.metrics import FIELDS, field_items
 from evals.run import GOLD_LABELS, read_requirements
 from evals.split import POSTS_FILE
 from extractor.schema import JobRequirements
@@ -24,7 +24,7 @@ PAGE = Path(__file__).with_name("review.html")
 def disagreements(first: dict, second: dict | None) -> list[str]:
     if second is None:
         return []
-    return [field for field in FIELDS if as_items(first[field]) != as_items(second[field])]
+    return [field for field in FIELDS if field_items(first, field) != field_items(second, field)]
 
 
 def build_items(posts: list[dict], first: dict, second: dict, labels: dict) -> list[dict]:

@@ -78,20 +78,21 @@ def as_items(value: Any) -> set[Hashable]:
     return {value}
 
 
+def field_items(record: Mapping[str, Any], field: str) -> set[Hashable]:
+    if field == "tech_stack":
+        return {tool_name(tool) for tool in record[field]}
+    return as_items(record[field])
+
+
 def score(gold: Mapping[str, dict], predicted: Mapping[str, dict]) -> dict[str, Score]:
     """Compare answers by posting key. A post with no valid answer counts as fully missed."""
     scores = {field: Score() for field in FIELDS}
 
-    def items(record: dict, field: str) -> set[Hashable]:
-        if field == "tech_stack":
-            return {tool_name(tool) for tool in record[field]}
-        return as_items(record[field])
-
     for key, expected in gold.items():
         answer = predicted.get(key)
         for field, total in scores.items():
-            want = items(expected, field)
-            got = items(answer, field) if answer else set()
+            want = field_items(expected, field)
+            got = field_items(answer, field) if answer else set()
             total.correct += len(want & got)
             total.wrong += len(got - want)
             total.missed += len(want - got)
